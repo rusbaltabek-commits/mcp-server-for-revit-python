@@ -10,6 +10,7 @@ import json
 import logging
 
 from utils import (
+    resolve_document,
     normalize_string,
     get_element_name,
     element_id_value,
@@ -82,6 +83,9 @@ def register_material_routes(api):
         "transparency" is an optional 0-100 percent (100 = fully transparent).
         """
         try:
+            doc, _doc_error = resolve_document(doc, request)
+            if _doc_error:
+                return _doc_error
             if not doc:
                 return routes.make_response(
                     data={"error": "No active Revit document"}, status=503
@@ -185,6 +189,9 @@ def register_material_routes(api):
         layers (core, interior finish, etc).
         """
         try:
+            doc, _doc_error = resolve_document(doc, request)
+            if _doc_error:
+                return _doc_error
             if not doc:
                 return routes.make_response(
                     data={"error": "No active Revit document"}, status=503

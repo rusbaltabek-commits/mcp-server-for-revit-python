@@ -3,7 +3,7 @@
 
 from mcp.server.fastmcp import Context
 from typing import Any, Dict, List, Optional
-from .utils import format_response
+from .utils import format_response, with_document
 
 
 def register_building_tools(mcp, revit_post):
@@ -17,6 +17,7 @@ def register_building_tools(mcp, revit_post):
         floors: Optional[List[Dict[str, Any]]] = None,
         roofs: Optional[List[Dict[str, Any]]] = None,
         rooms: Optional[List[Dict[str, Any]]] = None,
+        document: Optional[str] = None,
         ctx: Context = None,
     ) -> str:
         """
@@ -60,6 +61,9 @@ def register_building_tools(mcp, revit_post):
         rooms: [{"level": "Level 1", "name": "Гостиная", "point": {"x": 3.0, "y": 2.0}}, ...]
             "point" must fall inside a closed loop of walls at that level or
             room creation is skipped for that entry.
+
+        document: Optional title/path of another open Revit document (e.g. one
+            opened with open_document(background=True)). Omit for the active one.
         """
         data = {
             "levels": levels or [],
@@ -69,5 +73,5 @@ def register_building_tools(mcp, revit_post):
             "roofs": roofs or [],
             "rooms": rooms or [],
         }
-        response = await revit_post("/generate_building/", data, ctx)
+        response = await revit_post("/generate_building/", with_document(data, document), ctx)
         return format_response(response)

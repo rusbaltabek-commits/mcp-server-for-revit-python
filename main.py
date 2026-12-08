@@ -16,10 +16,10 @@ mcp = FastMCP(
     json_response=True
 )
 
-# Configuration
-REVIT_HOST = "127.0.0.1"
-REVIT_PORT = 48884
-BASE_URL = f"http://{REVIT_HOST}:{REVIT_PORT}/revit_mcp"
+# Configuration: which Revit instance (pyRevit Routes port) to talk to.
+# Defaults to 127.0.0.1:48884; override with REVIT_MCP_HOST / REVIT_MCP_PORT,
+# or switch at runtime with the use_revit_instance tool (see tools/connection.py).
+from tools import connection
 
 
 async def revit_get(endpoint: str, ctx: Context = None, **kwargs) -> Union[Dict, str]:
@@ -32,11 +32,15 @@ async def revit_post(endpoint: str, data: Dict[str, Any], ctx: Context = None, *
     return await _revit_call("POST", endpoint, data=data, ctx=ctx, **kwargs)
 
 
-async def revit_image(endpoint: str, ctx: Context = None) -> Union[Image, str]:
-    """GET request that returns an Image object"""
+async def revit_image(endpoint: str, ctx: Context = None, data: Dict[str, Any] = None) -> Union[Image, str]:
+    """Request that returns an Image object (POST when a payload is given)"""
     try:
         async with httpx.AsyncClient(timeout=60.0) as client:
-            response = await client.get(f"{BASE_URL}{endpoint}")
+            url = f"{connection.base_url()}{endpoint}"
+            if data:
+                response = await client.post(url, json=data, headers={"Content-Type": "application/json"})
+            else:
+                response = await client.get(url)
             
             if response.status_code == 200:
                 data = response.json()
@@ -56,7 +60,7 @@ async def _revit_call(method: str, endpoint: str, data: Dict = None, ctx: Contex
     """Internal function handling all HTTP calls"""
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
-            url = f"{BASE_URL}{endpoint}"
+            url = f"{connection.base_url()}{endpoint}"
 
             if method == "GET":
                 response = await client.get(url, params=params)

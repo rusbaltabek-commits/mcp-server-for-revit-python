@@ -28,6 +28,7 @@ import json
 import logging
 
 from utils import (
+    resolve_document,
     normalize_string,
     get_element_name,
     element_id_value,
@@ -191,6 +192,9 @@ def register_curtain_wall_routes(api):
         non-curtain type would silently do nothing.
         """
         try:
+            doc, _doc_error = resolve_document(doc, request)
+            if _doc_error:
+                return _doc_error
             if not doc:
                 return routes.make_response(
                     data={"error": "No active Revit document"}, status=503
@@ -382,6 +386,9 @@ def register_curtain_wall_routes(api):
         silently doing nothing, and names the manual Edit Type fallback.
         """
         try:
+            doc, _doc_error = resolve_document(doc, request)
+            if _doc_error:
+                return _doc_error
             if not doc:
                 return routes.make_response(
                     data={"error": "No active Revit document"}, status=503

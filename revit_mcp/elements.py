@@ -9,6 +9,7 @@ import json
 import logging
 
 from utils import (
+    resolve_document,
     element_id_value,
     make_element_id,
     normalize_string,
@@ -100,6 +101,9 @@ def register_element_routes(api):
         }
         """
         try:
+            doc, _doc_error = resolve_document(doc, request)
+            if _doc_error:
+                return _doc_error
             if not doc:
                 return routes.make_response(
                     data={"error": "No active Revit document"}, status=503
@@ -200,6 +204,9 @@ def register_element_routes(api):
         }
         """
         try:
+            doc, _doc_error = resolve_document(doc, request)
+            if _doc_error:
+                return _doc_error
             if not doc:
                 return routes.make_response(
                     data={"error": "No active Revit document"}, status=503
