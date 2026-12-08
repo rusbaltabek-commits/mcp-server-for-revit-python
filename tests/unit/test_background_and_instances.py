@@ -2,7 +2,7 @@
 """Background documents (document=...) and multiple Revit instances."""
 import json
 import threading
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
@@ -124,7 +124,7 @@ def _fake_revit(pid, title):
         def log_message(self, *args):
             pass
 
-    server = HTTPServer(("127.0.0.1", 0), Handler)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 
@@ -146,7 +146,8 @@ def two_revits(monkeypatch):
 
 async def test_discover_finds_both(two_revits):
     found = await connection.discover()
-    assert [i["process_id"] for i in found] == [111, 222]
+    assert sorted(i["process_id"] for i in found) == [111, 222]
+    assert [i["port"] for i in found] == sorted(two_revits)
 
 
 async def test_use_revit_instance_switches_target(mock_mcp, two_revits):
