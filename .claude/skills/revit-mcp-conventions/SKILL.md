@@ -129,6 +129,26 @@ When a task needs one of these:
    [add-revit-mcp-tool](../add-revit-mcp-tool/SKILL.md) and README's
    `🔄 Pending` rows.
 
+## Working beside the user: background documents and worker instances
+
+The user may keep working in their own model while you work. Don't steal
+their window:
+
+- To edit **another file**, open it with `open_document(file_path,
+  background=True)` and pass `document="<title>"` to every tool. Never
+  `open_document` without `background` while the user is working — it
+  switches their active window. `list_open_documents` shows titles.
+- A background document has no active view and no selection: pass
+  `view_name` to view/color tools; `get_selected_elements` won't help.
+- Finish with `save_document(document=...)` (or `sync_with_central` for a
+  local copy of a central model) and `close_document(document=...)`.
+- For **long or heavy jobs** (big `generate_building` payloads, bulk edits)
+  use a separate Revit: `launch_revit(minimized=True)` starts a worker
+  instance and retargets calls to it; `list_revit_instances` /
+  `use_revit_instance` switch back. Same-instance background work still
+  briefly freezes the user's Revit on each call.
+- The same file can't be open in the user's window and in the background.
+
 ## Non-ASCII names just work — you don't need to route around them
 
 Level, room, family, and parameter names in Cyrillic (this project's Revit

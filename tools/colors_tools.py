@@ -3,7 +3,7 @@
 
 from mcp.server.fastmcp import Context
 from typing import Dict, Any, Optional, List
-from .utils import format_response
+from .utils import format_response, with_document
 
 
 def register_colors_tools(mcp, revit_get, revit_post, revit_image=None):
@@ -15,6 +15,8 @@ def register_colors_tools(mcp, revit_get, revit_post, revit_image=None):
         parameter_name: str,
         use_gradient: bool = False,
         custom_colors: Optional[List[str]] = None,
+        view_name: Optional[str] = None,
+        document: Optional[str] = None,
         ctx: Context = None,
     ) -> str:
         """
@@ -29,6 +31,10 @@ def register_colors_tools(mcp, revit_get, revit_post, revit_image=None):
             parameter_name: Name of the parameter to use for coloring (e.g., "Mark", "Type Name")
             use_gradient: Whether to use gradient coloring instead of distinct colors (default: False)
             custom_colors: Optional list of custom colors in hex format (e.g., ["#FF0000", "#00FF00"])
+            view_name: View to apply the overrides in. Defaults to the active view;
+                required when `document` is a background document (it has no active view).
+            document: Optional title/path of another open Revit document (e.g. one
+                opened with open_document(background=True)). Omit for the active one.
             ctx: MCP context for logging
 
         Returns:
@@ -43,6 +49,9 @@ def register_colors_tools(mcp, revit_get, revit_post, revit_image=None):
 
             if custom_colors:
                 data["custom_colors"] = custom_colors
+            if view_name:
+                data["view_name"] = view_name
+            data = with_document(data, document)
 
             if ctx:
                 await ctx.info(
@@ -60,7 +69,12 @@ def register_colors_tools(mcp, revit_get, revit_post, revit_image=None):
             return error_msg
 
     @mcp.tool()
-    async def clear_colors(category_name: str, ctx: Context = None) -> str:
+    async def clear_colors(
+        category_name: str,
+        view_name: Optional[str] = None,
+        document: Optional[str] = None,
+        ctx: Context = None,
+    ) -> str:
         """
         Clear color overrides for elements in a category
 
@@ -69,6 +83,10 @@ def register_colors_tools(mcp, revit_get, revit_post, revit_image=None):
 
         Args:
             category_name: Name of the category to clear colors from (e.g., "Walls", "Doors")
+            view_name: View to apply the overrides in. Defaults to the active view;
+                required when `document` is a background document (it has no active view).
+            document: Optional title/path of another open Revit document (e.g. one
+                opened with open_document(background=True)). Omit for the active one.
             ctx: MCP context for logging
 
         Returns:
@@ -76,6 +94,9 @@ def register_colors_tools(mcp, revit_get, revit_post, revit_image=None):
         """
         try:
             data = {"category_name": category_name}
+            if view_name:
+                data["view_name"] = view_name
+            data = with_document(data, document)
 
             if ctx:
                 await ctx.info("Clearing color overrides for {} elements".format(category_name))
@@ -89,7 +110,11 @@ def register_colors_tools(mcp, revit_get, revit_post, revit_image=None):
             return error_msg
 
     @mcp.tool()
-    async def list_category_parameters(category_name: str, ctx: Context = None) -> str:
+    async def list_category_parameters(
+        category_name: str,
+        document: Optional[str] = None,
+        ctx: Context = None,
+    ) -> str:
         """
         Get available parameters for elements in a category
 
@@ -98,13 +123,15 @@ def register_colors_tools(mcp, revit_get, revit_post, revit_image=None):
 
         Args:
             category_name: Name of the category to check parameters for (e.g., "Walls", "Doors")
+            document: Optional title/path of another open Revit document (e.g. one
+                opened with open_document(background=True)). Omit for the active one.
             ctx: MCP context for logging
 
         Returns:
             List of available parameters with their types and sample values
         """
         try:
-            data = {"category_name": category_name}
+            data = with_document({"category_name": category_name}, document)
 
             if ctx:
                 await ctx.info(

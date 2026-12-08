@@ -10,6 +10,7 @@ import json
 import logging
 
 from utils import (
+    resolve_document,
     normalize_string,
     get_element_name,
     element_id_value,
@@ -140,6 +141,9 @@ def register_building_routes(api):
         top-level errors roll back the full transaction.
         """
         try:
+            doc, _doc_error = resolve_document(doc, request)
+            if _doc_error:
+                return _doc_error
             if not doc:
                 return routes.make_response(
                     data={"error": "No active Revit document"}, status=503

@@ -2,7 +2,8 @@
 """Code execution tools for the MCP server."""
 
 from mcp.server.fastmcp import Context
-from .utils import format_response
+from typing import Optional
+from .utils import format_response, with_document
 
 
 def register_code_execution_tools(mcp, revit_get, revit_post, revit_image=None):
@@ -12,7 +13,10 @@ def register_code_execution_tools(mcp, revit_get, revit_post, revit_image=None):
 
     @mcp.tool()
     async def execute_revit_code(
-        code: str, description: str = "Code execution", ctx: Context = None
+        code: str,
+        description: str = "Code execution",
+        document: Optional[str] = None,
+        ctx: Context = None,
     ) -> str:
         """
         Execute IronPython code directly in Revit context.
@@ -23,6 +27,14 @@ def register_code_execution_tools(mcp, revit_get, revit_post, revit_image=None):
         - DB: Revit API Database namespace
         - revit: pyRevit module
         - print: Function to output text (returned in response)
+        - app / uiapp: Revit Application / UIApplication
+        - get_document(name): any open document by title or path (or None)
+        - list_documents(): summaries of all open documents
+
+        Background work: pass `document` (title or path of a document opened
+        with open_document(background=True)) and `doc` is that document, while
+        the user keeps working in their active one. In that case `uidoc` is
+        None - a background document has no window, active view or selection.
 
         No transaction is opened automatically. Wrap model-modifying code yourself:
             t = DB.Transaction(doc, "My change")
@@ -42,7 +54,9 @@ def register_code_execution_tools(mcp, revit_get, revit_post, revit_image=None):
         - Use hasattr() for optional properties
         """
         try:
-            payload = {"code": code, "description": description}
+            payload = with_document(
+                {"code": code, "description": description}, document
+            )
 
             if ctx:
                 await ctx.info("Executing code: {}".format(description))

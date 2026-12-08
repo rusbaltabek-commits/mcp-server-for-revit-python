@@ -19,12 +19,13 @@ def register_tools(mcp_server, revit_get_func, revit_post_func, revit_image_func
     from .building_tools import register_building_tools
     from .material_tools import register_material_tools
     from .curtain_wall_tools import register_curtain_wall_tools
+    from .instance_tools import register_instance_tools
 
     # Register tools from each module
-    register_status_tools(mcp_server, revit_get_func)
+    register_status_tools(mcp_server, revit_get_func, revit_post_func)
     register_view_tools(mcp_server, revit_get_func, revit_post_func, revit_image_func)
     register_family_tools(mcp_server, revit_get_func, revit_post_func)
-    register_model_tools(mcp_server, revit_get_func)
+    register_model_tools(mcp_server, revit_get_func, revit_post_func)
     register_colors_tools(mcp_server, revit_get_func, revit_post_func)
     register_code_execution_tools(
         mcp_server, revit_get_func, revit_post_func, revit_image_func
@@ -37,3 +38,4 @@ def register_tools(mcp_server, revit_get_func, revit_post_func, revit_image_func
     register_building_tools(mcp_server, revit_post_func)
     register_material_tools(mcp_server, revit_post_func)
     register_curtain_wall_tools(mcp_server, revit_post_func)
+    register_instance_tools(mcp_server)

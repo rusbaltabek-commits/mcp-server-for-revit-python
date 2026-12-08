@@ -9,7 +9,7 @@ from pyrevit.revit.db import ProjectInfo as RevitProjectInfo
 import pyrevit.revit.db.query as q
 import logging
 
-from utils import normalize_string, get_element_name, feet_to_meters
+from utils import resolve_document, normalize_string, get_element_name, feet_to_meters
 
 logger = logging.getLogger(__name__)
 
@@ -17,8 +17,8 @@ logger = logging.getLogger(__name__)
 def register_model_info_routes(api):
     """Register all model information routes with the API"""
 
-    @api.route("/model_info/", methods=["GET"])
-    def get_model_info():
+    @api.route("/model_info/", methods=["GET", "POST"])
+    def get_model_info(doc, request=None):
         """
         Get comprehensive information about the current Revit model
 
@@ -31,7 +31,9 @@ def register_model_info_routes(api):
         - Link status
         """
         try:
-            doc = revit.doc
+            doc, _doc_error = resolve_document(doc, request)
+            if _doc_error:
+                return _doc_error
             if not doc:
                 return routes.make_response(
                     data={"error": "No active Revit document"}, status=503

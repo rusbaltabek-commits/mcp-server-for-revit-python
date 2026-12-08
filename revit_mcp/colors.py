@@ -9,7 +9,13 @@ import json
 import logging
 import random
 from collections import defaultdict
-from .utils import normalize_string, element_id_value
+from .utils import (
+    normalize_string,
+    element_id_value,
+    resolve_document,
+    resolve_view,
+    is_active_document,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -128,7 +134,7 @@ def interpolate_color(position):
     return DB.Color(red, green, blue)
 
 
-def check_view_compatibility(doc):
+def check_view_compatibility(doc, view=None):
     """
     Check if current view is compatible with color overrides
 
@@ -139,7 +145,7 @@ def check_view_compatibility(doc):
         dict: Compatibility status and recommendations
     """
     try:
-        active_view = doc.ActiveView
+        active_view = view or doc.ActiveView
 
         # Check visual style
         visual_style_param = active_view.get_Parameter(
@@ -594,7 +600,8 @@ def get_parameter_value_for_sorting(element, parameter_name):
 
 
 def color_elements_by_parameter(
-    doc, category_name, parameter_name, use_gradient=False, custom_colors=None
+    doc, category_name, parameter_name, use_gradient=False, custom_colors=None,
+    view=None,
 ):
     """
     Color elements in a category based on parameter values with proper gradient support
@@ -822,7 +829,7 @@ def color_elements_by_parameter(
                 for element in group_elements:
                     try:
                         # Apply to active view first (CRITICAL FIX!)
-                        active_view = doc.ActiveView
+                        active_view = view or doc.ActiveView
                         active_view.SetElementOverrides(element.Id, override_settings)
                         elements_colored += 1
 
@@ -875,7 +882,7 @@ def color_elements_by_parameter(
         }
 
         # Add view compatibility warning if needed
-        view_check = check_view_compatibility(doc)
+        view_check = check_view_compatibility(doc, view)
         if view_check.get("warning"):
             result["view_warning"] = view_check
 
@@ -889,7 +896,7 @@ def color_elements_by_parameter(
         }
 
 
-def clear_element_colors(doc, category_name):
+def clear_element_colors(doc, category_name, view=None):
     """
     Clear color overrides for elements in a category
 
@@ -933,7 +940,7 @@ def clear_element_colors(doc, category_name):
         elements_cleared = 0
 
         # Get active view for clearing overrides
-        active_view = doc.ActiveView
+        active_view = view or doc.ActiveView
 
         with DB.Transaction(doc, "Clear Element Colors") as t:
             t.Start()
@@ -1109,6 +1116,19 @@ def register_color_routes(api):
             use_gradient = data.get("use_gradient", False)
             custom_colors = data.get("custom_colors", None)
 
+            doc, _doc_error = resolve_document(doc, request)
+            if _doc_error:
+                return _doc_error
+            if not doc:
+                return routes.make_response(
+                    data={"error": "No active Revit document"}, status=503
+                )
+            target_view = None
+            if data.get("view_name") or not is_active_document(doc):
+                target_view, view_error = resolve_view(doc, data.get("view_name"))
+                if view_error:
+                    return routes.make_response(data={"error": view_error}, status=400)
+
             if not category_name or not parameter_name:
                 return routes.make_response(
                     data={"error": "category_name and parameter_name are required"},
@@ -1116,7 +1136,8 @@ def register_color_routes(api):
                 )
 
             result = color_elements_by_parameter(
-                doc, category_name, parameter_name, use_gradient, custom_colors
+                doc, category_name, parameter_name, use_gradient, custom_colors,
+                view=target_view,
             )
 
             return routes.make_response(data=result)
@@ -1149,7 +1170,20 @@ def register_color_routes(api):
                     data={"error": "category_name is required"}, status=400
                 )
 
-            result = clear_element_colors(doc, category_name)
+            doc, _doc_error = resolve_document(doc, request)
+            if _doc_error:
+                return _doc_error
+            if not doc:
+                return routes.make_response(
+                    data={"error": "No active Revit document"}, status=503
+                )
+            target_view = None
+            if data.get("view_name") or not is_active_document(doc):
+                target_view, view_error = resolve_view(doc, data.get("view_name"))
+                if view_error:
+                    return routes.make_response(data={"error": view_error}, status=400)
+
+            result = clear_element_colors(doc, category_name, view=target_view)
 
             return routes.make_response(data=result)
 
@@ -1180,6 +1214,10 @@ def register_color_routes(api):
                 return routes.make_response(
                     data={"error": "category_name is required"}, status=400
                 )
+
+            doc, _doc_error = resolve_document(doc, request)
+            if _doc_error:
+                return _doc_error
 
             result = list_category_parameters(doc, category_name)
 

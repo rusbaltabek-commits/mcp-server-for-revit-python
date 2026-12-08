@@ -4,7 +4,7 @@ Placement Module for Revit MCP
 Handles family placement and element creation functionality
 """
 
-from utils import get_element_name, find_family_symbol_safely, normalize_string, element_id_value, feet_to_meters
+from utils import resolve_document, get_element_name, find_family_symbol_safely, normalize_string, element_id_value, feet_to_meters
 from pyrevit import routes, revit, DB
 import json
 import traceback
@@ -35,6 +35,9 @@ def register_placement_routes(api):
         }
         """
         try:
+            doc, _doc_error = resolve_document(doc, request)
+            if _doc_error:
+                return _doc_error
             if not doc:
                 return routes.make_response(
                     data={"error": "No active Revit document"}, status=503
@@ -317,6 +320,9 @@ def register_placement_routes(api):
             list: [{ 'family_name': str, 'type_name': str, 'category': str, 'is_active': bool }]
         """
         try:
+            doc, _doc_error = resolve_document(doc, request)
+            if _doc_error:
+                return _doc_error
             if not doc:
                 return routes.make_response(
                     data={"error": "No active Revit document"}, status=503
@@ -377,8 +383,8 @@ def register_placement_routes(api):
                 data={"error": "Failed to list families: {}".format(str(e))}, status=500
             )
 
-    @api.route("/list_family_categories/", methods=["GET"])
-    def list_family_categories(doc):
+    @api.route("/list_family_categories/", methods=["GET", "POST"])
+    def list_family_categories(doc, request=None):
         """
         Get a list of all family categories in the current Revit model
 
@@ -386,6 +392,9 @@ def register_placement_routes(api):
             dict: List of categories with family counts
         """
         try:
+            doc, _doc_error = resolve_document(doc, request)
+            if _doc_error:
+                return _doc_error
             if not doc:
                 return routes.make_response(
                     data={"error": "No active Revit document"}, status=503
@@ -437,8 +446,8 @@ def register_placement_routes(api):
                 status=500,
             )
 
-    @api.route("/list_levels/", methods=["GET"])
-    def list_levels(doc):
+    @api.route("/list_levels/", methods=["GET", "POST"])
+    def list_levels(doc, request=None):
         """
         Get a list of all levels in the current Revit model
 
@@ -446,6 +455,9 @@ def register_placement_routes(api):
             dict: List of levels with their elevations
         """
         try:
+            doc, _doc_error = resolve_document(doc, request)
+            if _doc_error:
+                return _doc_error
             if not doc:
                 return routes.make_response(
                     data={"error": "No active Revit document"}, status=503

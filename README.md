@@ -92,10 +92,13 @@ They never conflict because they serve different roles, speak different protocol
 | `color_splash` | ✅ Implemented | Visualization | Color elements based on parameter values |
 | `execute_revit_code` | ✅ Implemented | Code Execution | Execute IronPython code directly in Revit context |
 | `list_revit_installations` | ✅ Implemented | Launch & Document | Discover all Revit versions installed on the system |
-| `launch_revit` | ✅ Implemented | Launch & Document | Launch Revit, optionally with a file, and poll for readiness |
-| `open_document` | ✅ Implemented | Launch & Document | Open a document in running Revit (supports detach and audit) |
-| `close_document` | ✅ Implemented | Launch & Document | Close the active document |
-| `save_document` | ✅ Implemented | Launch & Document | Save or Save As the active document |
+| `launch_revit` | ✅ Implemented | Launch & Document | Launch Revit (optionally minimized, as a separate worker instance), optionally with a file, and poll for readiness |
+| `list_revit_instances` | ✅ Implemented | Multiple Instances | List every running Revit with the MCP routes (port, process id, documents) |
+| `use_revit_instance` | ✅ Implemented | Multiple Instances | Send all following tool calls to another running Revit instance |
+| `open_document` | ✅ Implemented | Launch & Document | Open a document in running Revit (supports detach, audit and `background` — no window) |
+| `list_open_documents` | ✅ Implemented | Launch & Document | List open documents, marking the active one and background ones |
+| `close_document` | ✅ Implemented | Launch & Document | Close the active document or a background one |
+| `save_document` | ✅ Implemented | Launch & Document | Save or Save As the active or a background document |
 | `sync_with_central` | ✅ Implemented | Launch & Document | Synchronize a workshared document with central |
 | `get_selected_elements` | ✅ Implemented | Selection Management | Get information about currently selected elements |
 | `create_line_based_element` | ✅ Implemented | Element Creation | Create line-based elements (currently: walls) |
@@ -112,6 +115,53 @@ They never conflict because they serve different roles, speak different protocol
 | `search_modules` | 🔄 Pending | Integration | Search for available modules/addins |
 | `use_module` | 🔄 Pending | Integration | Execute functionality from external modules |
 
+
+## Working in the background
+
+The agent does not have to work in the model you have on screen. There are
+two ways to let it work "behind" you:
+
+### 1. Background documents (same Revit)
+
+`open_document(file_path, background=True)` opens a file **without a window**
+(`Application.OpenDocumentFile`). Your active document, view and selection are
+left alone. Most tools take an optional `document` argument (title, file name
+or full path) and then work in that document instead of the active one:
+
+- creation and editing: `create_line_based_element`, `create_surface_based_element`,
+  `place_family`, `modify_element`, `delete_elements`, `generate_building`
+- materials and facades: `create_material`, `set_compound_layer_material`,
+  `set_curtain_wall_grid`, `set_curtain_wall_mullions`
+- reading: `get_revit_model_info`, `list_levels`, `list_families`,
+  `list_family_categories`, `list_category_parameters`, `list_revit_views`,
+  `get_revit_view`
+- views: `get_current_view_info`, `get_current_view_elements`, `color_splash`,
+  `clear_colors` — a background document has no active view, so pass `view_name`
+- `execute_revit_code` (`doc` is the background document, `uidoc` is `None`)
+- `save_document`, `sync_with_central`, `close_document` (closes without a dialog)
+
+Not available for background documents: `get_selected_elements` and anything
+that needs Revit's UI — selection only exists in the window you work in.
+
+For a central (workshared) model a local copy is created first (in
+`~/Documents`, unless `detach=True`), so the central file is never edited
+directly; publish changes with `sync_with_central(document=...)`.
+
+Limits: one file cannot be open in a window and in the background at the same
+time, and Revit has a single API thread — your Revit pauses briefly while each
+agent call runs, and agent calls wait while you are inside a command or dialog.
+
+### 2. A second Revit instance (true parallel work)
+
+pyRevit gives every running Revit its own Routes port (48884, 48885, ...).
+`launch_revit(minimized=True)` while your Revit is open starts a separate,
+minimized "worker" Revit and points all following tool calls at it, so heavy
+jobs never freeze your session. `list_revit_instances` shows what is running
+and `use_revit_instance(port=...)` switches between instances. The MCP server
+can also be pinned to a port at start-up with the `REVIT_MCP_PORT` (and
+`REVIT_MCP_HOST`) environment variables, e.g. to register two MCP servers,
+one per Revit. A second instance needs a lot of extra RAM, and dialogs shown
+by a minimized Revit stay hidden and block calls until dismissed.
 
 ![Claude listing model elements in the Desktop interface](images/list_model_tool.png)
 

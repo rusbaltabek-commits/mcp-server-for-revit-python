@@ -17,7 +17,14 @@ try:
 except ImportError:
     from urllib import unquote
 
-from utils import normalize_string, get_element_name, element_id_value
+from utils import (
+    normalize_string,
+    get_element_name,
+    element_id_value,
+    resolve_document,
+    resolve_view,
+    _payload_from_request,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -25,8 +32,8 @@ logger = logging.getLogger(__name__)
 def register_views_routes(api):
     """Register all view-related routes with the API"""
 
-    @api.route("/get_view/<view_name>", methods=["GET"])
-    def get_view(doc, view_name):
+    @api.route("/get_view/<view_name>", methods=["GET", "POST"])
+    def get_view(doc, view_name, request=None):
         """
         Export a named Revit view as a PNG image and return the image data
 
@@ -38,6 +45,9 @@ def register_views_routes(api):
             dict: Contains base64 encoded image data and content type, or error message
         """
         try:
+            doc, _doc_error = resolve_document(doc, request)
+            if _doc_error:
+                return _doc_error
             if not doc:
                 return routes.make_response(
                     data={"error": "No active Revit document"}, status=503
@@ -205,8 +215,8 @@ def register_views_routes(api):
                 data={"error": "Failed to export view: {}".format(str(e))}, status=500
             )
 
-    @api.route("/list_views/", methods=["GET"])
-    def list_views(doc):
+    @api.route("/list_views/", methods=["GET", "POST"])
+    def list_views(doc, request=None):
         """
         Get a list of all exportable views in the current Revit model
 
@@ -214,6 +224,9 @@ def register_views_routes(api):
             dict: List of view names organized by type
         """
         try:
+            doc, _doc_error = resolve_document(doc, request)
+            if _doc_error:
+                return _doc_error
             if not doc:
                 return routes.make_response(
                     data={"error": "No active Revit document"}, status=503
@@ -291,8 +304,8 @@ def register_views_routes(api):
                 data={"error": "Failed to list views: {}".format(str(e))}, status=500
             )
 
-    @api.route("/current_view_info/", methods=["GET"])
-    def get_current_view_info(uidoc):
+    @api.route("/current_view_info/", methods=["GET", "POST"])
+    def get_current_view_info(doc, uidoc, request=None):
         """
         Get detailed information about the currently active view.
 
@@ -303,12 +316,18 @@ def register_views_routes(api):
             dict: Detailed information about the current view
         """
         try:
-            if not uidoc or not uidoc.Document:
+            doc, _doc_error = resolve_document(doc, request)
+            if _doc_error:
+                return _doc_error
+            if not doc:
                 return routes.make_response(
                     data={"error": "No active Revit document"}, status=503
                 )
 
-            current_view = uidoc.ActiveView
+            view_name = _payload_from_request(request).get("view_name")
+            current_view, view_error = resolve_view(doc, view_name, uidoc)
+            if view_error:
+                return routes.make_response(data={"error": view_error}, status=400)
             if not current_view:
                 return routes.make_response(
                     data={"error": "No active view found"}, status=404
@@ -388,12 +407,18 @@ def register_views_routes(api):
         }
         """
         try:
-            if not doc or not uidoc:
+            doc, _doc_error = resolve_document(doc, request)
+            if _doc_error:
+                return _doc_error
+            if not doc:
                 return routes.make_response(
                     data={"error": "No active Revit document"}, status=503
                 )
 
-            current_view = uidoc.ActiveView
+            view_name = _payload_from_request(request).get("view_name")
+            current_view, view_error = resolve_view(doc, view_name, uidoc)
+            if view_error:
+                return routes.make_response(data={"error": view_error}, status=400)
             if not current_view:
                 return routes.make_response(
                     data={"error": "No active view found"}, status=404

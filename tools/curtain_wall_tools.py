@@ -3,7 +3,7 @@
 
 from mcp.server.fastmcp import Context
 from typing import Optional
-from .utils import format_response
+from .utils import format_response, with_document
 
 
 def register_curtain_wall_tools(mcp, revit_post):
@@ -16,6 +16,7 @@ def register_curtain_wall_tools(mcp, revit_post):
         layout: str,
         spacing: Optional[float] = None,
         number: Optional[int] = None,
+        document: Optional[str] = None,
         ctx: Context = None,
     ) -> str:
         """
@@ -35,6 +36,9 @@ def register_curtain_wall_tools(mcp, revit_post):
             spacing: Bay spacing in meters - required for fixed_distance/
                 maximum_spacing/minimum_spacing.
             number: Bay count - required for fixed_number.
+
+        document: Optional title/path of another open Revit document (e.g. one
+            opened with open_document(background=True)). Omit for the active one.
         """
         data = {
             "type_name": type_name,
@@ -45,7 +49,7 @@ def register_curtain_wall_tools(mcp, revit_post):
             data["spacing"] = spacing
         if number is not None:
             data["number"] = number
-        response = await revit_post("/set_curtain_wall_grid/", data, ctx)
+        response = await revit_post("/set_curtain_wall_grid/", with_document(data, document), ctx)
         return format_response(response)
 
     @mcp.tool()
@@ -54,6 +58,7 @@ def register_curtain_wall_tools(mcp, revit_post):
         mullion_type_name: str,
         position: str,
         direction: str,
+        document: Optional[str] = None,
         ctx: Context = None,
     ) -> str:
         """
@@ -70,6 +75,9 @@ def register_curtain_wall_tools(mcp, revit_post):
             direction: "vertical" or "horizontal". Horizontal mullions may
                 not be settable through the API on every Revit build/
                 version - if so, the error explains the manual fallback.
+
+        document: Optional title/path of another open Revit document (e.g. one
+            opened with open_document(background=True)). Omit for the active one.
         """
         data = {
             "type_name": type_name,
@@ -77,5 +85,5 @@ def register_curtain_wall_tools(mcp, revit_post):
             "position": position,
             "direction": direction,
         }
-        response = await revit_post("/set_curtain_wall_mullions/", data, ctx)
+        response = await revit_post("/set_curtain_wall_mullions/", with_document(data, document), ctx)
         return format_response(response)

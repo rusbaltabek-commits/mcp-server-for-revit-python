@@ -10,6 +10,14 @@ import sys
 import traceback
 from StringIO import StringIO
 
+from utils import (
+    resolve_document,
+    is_active_document,
+    find_open_document,
+    iter_open_documents,
+    describe_document,
+)
+
 # Standard logger setup
 logger = logging.getLogger(__name__)
 
@@ -26,6 +34,7 @@ def register_code_execution_routes(api):
         {
             "code": "python code as string",
             "description": "optional description of what the code does",
+            "document": "optional title/path of an open (e.g. background) document",
             "use_transaction": true   # set false for UI ops like switching the active view
         }
         """
@@ -44,6 +53,13 @@ def register_code_execution_routes(api):
                     data={"error": "No code provided"}, status=400
                 )
 
+            doc, _doc_error = resolve_document(doc, request)
+            if _doc_error:
+                return _doc_error
+            # uidoc only makes sense for the document shown in the active window
+            if doc is not None and not is_active_document(doc):
+                uidoc = None
+
             logger.info("Executing code: {}".format(description))
 
             old_stdout = sys.stdout
@@ -55,6 +71,13 @@ def register_code_execution_routes(api):
                 "uidoc": uidoc,
                 "DB": DB,
                 "revit": revit,
+                "uiapp": revit.HOST_APP.uiapp,
+                "app": revit.HOST_APP.app,
+                # get_document("Name") -> an open document (background or not)
+                "get_document": find_open_document,
+                "list_documents": lambda: [
+                    describe_document(d) for d in iter_open_documents()
+                ],
                 "__builtins__": __builtins__,
                 "print": lambda *args: captured_output.write(
                     " ".join(str(arg) for arg in args) + "\n"

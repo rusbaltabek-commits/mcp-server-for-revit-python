@@ -92,3 +92,15 @@ def format_response(response):
     else:
         # If response is already a string (error case from _revit_call)
         return str(response)
+
+
+def with_document(data, document=None):
+    """Add the optional target document to a request payload.
+
+    Routes inside Revit then work in that document (e.g. one opened with
+    open_document(background=True)) instead of the user's active one.
+    """
+    if document:
+        data = dict(data or {})
+        data["document"] = document
+    return data
