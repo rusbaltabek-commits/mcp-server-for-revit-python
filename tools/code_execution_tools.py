@@ -25,6 +25,7 @@ def register_code_execution_tools(mcp, revit_get, revit_post, revit_image=None):
         - doc: The active Revit document
         - uidoc: The active UIDocument (use for UI operations like switching the active view)
         - DB: Revit API Database namespace
+        - System: the .NET System namespace (e.g. System.Int64)
         - revit: pyRevit module
         - print: Function to output text (returned in response)
         - app / uiapp: Revit Application / UIApplication

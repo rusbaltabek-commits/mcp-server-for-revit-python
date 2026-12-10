@@ -7,6 +7,7 @@ from pyrevit import routes, revit, DB
 import json
 import logging
 import sys
+import System
 import traceback
 from StringIO import StringIO
 
@@ -70,6 +71,7 @@ def register_code_execution_routes(api):
                 "doc": doc,
                 "uidoc": uidoc,
                 "DB": DB,
+                "System": System,
                 "revit": revit,
                 "uiapp": revit.HOST_APP.uiapp,
                 "app": revit.HOST_APP.app,
@@ -138,7 +140,10 @@ def register_code_execution_routes(api):
                         "code in: t = DB.Transaction(doc, 'desc'); t.Start(); ...; t.Commit()"
                     )
 
-                logger.error("Code execution failed: {}".format(enhanced_message))
+                # The error goes back to the caller in the response. Logging
+                # it at error level would also pop pyRevit's output window in
+                # the user's Revit every time agent code fails.
+                logger.debug("Code execution failed: {}".format(enhanced_message))
 
                 response_data = {
                     "status": "error",
