@@ -412,11 +412,16 @@ def register_document_routes(api):
             )
 
     @api.route("/list_documents/", methods=["GET", "POST"])
-    def list_documents():
+    def list_documents(uiapp):
         """List every document open in this Revit session.
 
         Includes background documents (opened without a window) and marks
         which one is active, i.e. shown to the user.
+
+        The uiapp argument is what makes pyRevit Routes run this handler in
+        the Revit API context (via an ExternalEvent). Without it the handler
+        runs on the HTTP server thread, where reading app.Documents is unsafe
+        and every document reports IsReadOnly=True.
         """
         try:
             docs = [describe_document(d) for d in iter_open_documents()]
